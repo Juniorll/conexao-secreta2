@@ -628,9 +628,25 @@
         // --- VARIÁVEIS GLOBAIS E DE ESTADO ---
         
         // Configuração do Firebase (puxada do ambiente Canvas)
-        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'conexao-secreta-default';
-        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        // const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        // const appId = typeof __app_id !== 'undefined' ? __app_id : 'conexao-secreta-default';
+        // const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Configuração do Firebase (fornecida pelo usuário)
+        const firebaseConfig = {
+          apiKey: "AIzaSyBkc5rCkyzGjZv4founpe4T2b9mzICXOvQ",
+          authDomain: "conexao-secreta2.firebaseapp.com",
+          projectId: "conexao-secreta2",
+          storageBucket: "conexao-secreta2.firebasestorage.app",
+          messagingSenderId: "783067221948",
+          appId: "1:783067221948:web:e5b0fac27dc32779f125b9",
+          measurementId: "G-3L0HPCZZG9"
+        };
+        
+        const appId = typeof __app_id !== 'undefined' ? __app_id : firebaseConfig.projectId;
+        // const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        // Não usaremos o initialAuthToken com config customizada
+        const initialAuthToken = null; // Correção: Força null
 
         let app, auth, db;
         let currentUserId = null;
@@ -785,20 +801,27 @@
                 auth = getAuth(app);
                 db = getFirestore(app);
 
+                // Apenas configura o listener.
+                // O onAuthStateChanged tratará se o usuário está logado ou não.
                 onAuthStateChanged(auth, handleAuthStateChange);
                 
-                if (initialAuthToken) {
-                    await signInWithCustomToken(auth, initialAuthToken);
-                } else {
-                    // Se não houver token, tenta logar anonimamente (ou mostra tela de login)
-                    // Para este app, o login é obrigatório, então não faremos signInAnonymously aqui.
-                    console.log("Nenhum token inicial, aguardando login manual.");
-                    if (!auth.currentUser) {
-                         showLoading(false);
-                         authContainer.classList.remove('hidden');
-                         appContainer.classList.add('hidden');
-                    }
+                // Correção: Não tentar usar o signInWithCustomToken, pois
+                // o initialAuthToken pertence a um projeto Firebase diferente (o do Canvas)
+                // e não ao 'conexao-secreta2'.
+                
+                // if (initialAuthToken) {
+                //     await signInWithCustomToken(auth, initialAuthToken);
+                // } else {
+                
+                // Se não houver usuário logado (persistido), o onAuthStateChanged
+                // será chamado com 'null' e mostrará a tela de login.
+                console.log("Aguardando estado de autenticação...");
+                if (!auth.currentUser) {
+                     showLoading(false);
+                     authContainer.classList.remove('hidden');
+                     appContainer.classList.add('hidden');
                 }
+                // }
             } catch (error) {
                 console.error("Erro ao inicializar Firebase:", error);
                 showMessage("Erro crítico ao carregar a plataforma.", true);
