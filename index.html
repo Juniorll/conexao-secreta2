@@ -1639,6 +1639,20 @@
                         adminChecklist.innerHTML += `<p class="p-2 bg-gray-200 rounded-lg"><strong>4. Presentes Liberados:</strong> Não</p>`;
                     }
                 }
+                
+                // Atualiza o texto do botão do Mural de Agradecimentos
+                const thanksMuralBtn = document.getElementById('admin-enable-thanks-btn');
+                const thanksMuralEnabled = turmaData.thanksMuralEnabled || false;
+                
+                if (thanksMuralEnabled) {
+                    thanksMuralBtn.textContent = 'Desabilitar Mural de Agradecimentos';
+                    thanksMuralBtn.classList.remove('bg-pink-500', 'hover:bg-pink-600');
+                    thanksMuralBtn.classList.add('bg-gray-500', 'hover:bg-gray-600');
+                } else {
+                    thanksMuralBtn.textContent = 'Habilitar Mural de Agradecimentos';
+                    thanksMuralBtn.classList.remove('bg-gray-500', 'hover:bg-gray-600');
+                    thanksMuralBtn.classList.add('bg-pink-500', 'hover:bg-pink-600');
+                }
             });
             
             // TODO: Carregar Mural de Dicas Pendentes
@@ -1777,13 +1791,22 @@
             showLoading(true);
             try {
                 const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+                
+                // 1. Lê o estado atual
+                const turmaDocSnap = await getDoc(turmaDocRef);
+                const currentStatus = turmaDocSnap.exists() ? turmaDocSnap.data().thanksMuralEnabled : false;
+                
+                const newStatus = !currentStatus; // Inverte o estado
+
+                // 2. Atualiza o documento
                 await updateDoc(turmaDocRef, {
-                    thanksMuralEnabled: true
+                    thanksMuralEnabled: newStatus
                 });
-                showMessage("Mural de Agradecimentos habilitado!", false);
+                
+                showMessage(`Mural de Agradecimentos ${newStatus ? 'HABILITADO' : 'DESABILITADO'}!`, false);
             } catch (error) {
-                console.error("Erro ao habilitar mural:", error);
-                showMessage("Erro ao habilitar mural.", true);
+                console.error("Erro ao alternar mural:", error);
+                showMessage("Erro ao alternar o mural.", true);
             } finally {
                 showLoading(false);
             }
