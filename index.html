@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conexão Secreta</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Canvas Confetti (para comemorações) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- WordCloud2.js (para Nuvem de Palavras do Admin) -->
+    <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.min.js"></script>
+    
+    <style>
+        /* Estilo base com a fonte Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden; /* Evita scroll da página principal */
+        }
+        
+        /* Efeito de revelação de dica */
+        .dica-blur {
+            filter: blur(8px);
+            transition: filter 0.5s ease-in-out;
+            cursor: pointer;
+        }
+        .dica-blur:hover,
+        .dica-revealed {
+            filter: blur(0);
+        }
+
+        /* Animação de "slot machine" para sorteio */
+        @keyframes slot-reveal {
+            0% { transform: translateY(-100%); opacity: 0; }
+            50% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .slot-reveal {
+            animation: slot-reveal 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+        }
+
+        /* Scrollbar customizado para containers */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9; /* gray-100 */
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #6366f1; /* indigo-500 */
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #4f46e5; /* indigo-600 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 antialiased">
+
+    <!-- Container Principal com Fundo Gradiente Dinâmico -->
+    <div id="main-background" class="fixed inset-0 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 transition-all duration-1000"></div>
+
+    <!-- Overlay de Carregamento -->
+    <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm hidden">
+        <div class="animate-spin rounded-full h-24 w-24 border-t-4 border-b-4 border-white"></div>
+    </div>
+
+    <!-- Toast de Mensagem (Substitui alerts) -->
+    <div id="message-toast" class="fixed top-5 right-5 z-50 p-4 rounded-lg shadow-xl text-white transition-all transform translate-x-[200%] hidden">
+        <p id="message-text"></p>
+    </div>
+
+    <!-- === PÁGINA DE AUTENTICAÇÃO === -->
+    <div id="auth-container" class="relative z-10 min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8 transition-all duration-300">
+            
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-extrabold text-indigo-600">Conexão Secreta</h1>
+                <p class="text-gray-600 mt-2">Desvende os segredos da sua turma.</p>
+            </div>
+
+            <!-- Formulário de Login (Padrão) -->
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="login-email" class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <input type="email" id="login-email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="mb-6">
+                    <label for="login-password" class="block text-sm font-medium text-gray-700 mb-1">Senha</label>
+                    <input type="password" id="login-password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-indigo-700">Entrar</button>
+                <p class="text-sm text-center text-gray-600 mt-4">
+                    Não tem uma conta? 
+                    <button type="button" id="show-register-btn" class="font-medium text-indigo-600 hover:underline">Cadastre-se</button>
+                </p>
+            </form>
+
+            <!-- Formulário de Cadastro (Oculto) -->
+            <form id="register-form" class="hidden">
+                <div class="mb-4">
+                    <label for="register-email" class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <input type="email" id="register-email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="mb-6">
+                    <label for="register-password" class="block text-sm font-medium text-gray-700 mb-1">Senha (mín. 6 caracteres)</label>
+                    <input type="password" id="register-password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <button type="submit" class="w-full bg-purple-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-purple-700">Criar Conta</button>
+                <p class="text-sm text-center text-gray-600 mt-4">
+                    Já tem uma conta? 
+                    <button type="button" id="show-login-btn" class="font-medium text-indigo-600 hover:underline">Faça login</button>
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- === CONTAINER PRINCIPAL DA APLICAÇÃO (Após Login) === -->
+    <div id="app-container" class="relative z-10 h-screen w-screen flex flex-col hidden">
+        
+        <!-- Header da Aplicação -->
+        <header class="bg-white/80 backdrop-blur-md shadow-md w-full z-20">
+            <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center">
+                        <span class="text-2xl font-extrabold text-indigo-600">Conexão Secreta</span>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div id="user-menu" class="flex items-center space-x-2">
+                            <span id="user-avatar-header" class="text-2xl"></span>
+                            <span id="user-name-header" class="font-medium text-gray-700 hidden sm:block"></span>
+                        </div>
+                        <button id="logout-btn" class="bg-red-500 text-white py-2 px-4 rounded-lg font-semibold shadow-lg transition transform hover:scale-105 hover:bg-red-600">
+                            Sair
+                        </button>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <!-- Container de Conteúdo da Página (com scroll) -->
+        <main id="page-content" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-8">
+            <div class="max-w-7xl mx-auto">
+
+                <!-- === PÁGINA: CONFIGURAÇÃO DE PERFIL (Novo Usuário) === -->
+                <div id="profile-setup-page" class="hidden">
+                    <div class="max-w-3xl mx-auto bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8">
+                        <h2 class="text-3xl font-bold text-gray-800 mb-2">Bem-vindo(a)!</h2>
+                        <p class="text-gray-600 mb-6">Vamos criar seu perfil. Lembre-se, suas dicas devem ser enigmáticas!</p>
+                        
+                        <form id="profile-setup-form">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Coluna 1: Nome e Turma -->
+                                <div>
+                                    <div class="mb-4">
+                                        <label for="profile-nome" class="block text-sm font-bold text-gray-700 mb-1">Seu Nome Completo</label>
+                                        <input type="text" id="profile-nome" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Fulano de Tal">
+                                    </div>
+                                    <div class="mb-4">
+                                        <label for="profile-turma" class="block text-sm font-bold text-gray-700 mb-1">Sua Turma</label>
+                                        <select id="profile-turma" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                            <option value="" disabled selected>Selecione sua turma...</option>
+                                            <option value="1IATEC-ANCHIETA">1IATEC-ANCHIETA</option>
+                                            <option value="1MA-CHAMPAGNAT">1MA-CHAMPAGNAT</option>
+                                            <option value="1MB-CHAMPAGNAT">1MB-CHAMPAGNAT</option>
+                                            <option value="1TB-CHAMPAGNAT">1TB-CHAMPAGNAT</option>
+                                            <option value="1MATEC-OLYMPIA">1MATEC-OLYMPIA</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-4">
+                                        <label class="block text-sm font-bold text-gray-700 mb-2">Escolha seu Avatar (Emoji)</label>
+                                        <div id="avatar-picker" class="flex flex-wrap gap-2">
+                                            <!-- Avatares serão inseridos pelo JS -->
+                                        </div>
+                                        <input type="hidden" id="profile-avatar" required>
+                                    </div>
+                                    <div class="mb-4">
+                                        <label class="block text-sm font-bold text-gray-700 mb-2">Sua Cor Tema</label>
+                                        <div id="color-picker" class="flex flex-wrap gap-2">
+                                            <!-- Cores serão inseridas pelo JS -->
+                                        </div>
+                                        <input type="hidden" id="profile-color" required>
+                                    </div>
+                                </div>
+                                
+                                <!-- Coluna 2: Dicas e Perguntas -->
+                                <div>
+                                    <p class="block text-sm font-bold text-gray-700 mb-2">Dicas Enigmáticas sobre Você</p>
+                                    <div class="mb-4">
+                                        <label for="profile-dica1" class="block text-xs font-medium text-gray-600 mb-1">Dica 1 (Ex: Meu pet tem um nome de comida)</label>
+                                        <input type="text" id="profile-dica1" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm" placeholder="...">
+                                    </div>
+                                    <div class="mb-4">
+                                        <label for="profile-dica2" class="block text-xs font-medium text-gray-600 mb-1">Dica 2 (Ex: Já quebrei o braço de um jeito bobo)</label>
+                                        <input type="text" id="profile-dica2" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm" placeholder="...">
+                                    </div>
+                                    
+                                    <p class="block text-sm font-bold text-gray-700 mt-6 mb-2">Perguntas de Tecnologia</p>
+                                    <div class="mb-4">
+                                        <label for="profile-tec1" class="block text-xs font-medium text-gray-600 mb-1">Qual app você não viveria sem?</label>
+                                        <input type="text" id="profile-tec1" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm" placeholder="...">
+                                    </div>
+                                    <div class="mb-4">
+                                        <label for="profile-tec2" class="block text-xs font-medium text-gray-600 mb-1">Se você pudesse inventar uma tecnologia, qual seria?</label>
+                                        <input type="text" id="profile-tec2" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm" placeholder="...">
+                                    </div>
+                                    <div class="mb-4">
+                                        <label for="profile-tec3" class="block text-xs font-medium text-gray-600 mb-1">Qual a sua linguagem de programação favorita (ou que mais tem curiosidade)?</label>
+                                        <input type="text" id="profile-tec3" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm" placeholder="...">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <button type="submit" class="w-full mt-6 bg-indigo-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-indigo-700">Salvar Perfil e Entrar!</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- === PÁGINA: DASHBOARD DO USUÁRIO === -->
+                <div id="dashboard-page" class="hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Coluna Principal (Jogo e Ações) -->
+                        <div class="lg:col-span-2 space-y-6">
+                            
+                            <!-- Status da Rodada Atual -->
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8 text-center">
+                                <h2 class="text-2xl font-bold text-gray-800 mb-4">Rodada Atual</h2>
+                                <div id="round-status-container">
+                                    <!-- Status dinâmico aqui -->
+                                    <p class="text-lg text-gray-600">O Administrador ainda não iniciou a rodada. Aguarde...</p>
+                                    <div class="animate-pulse mt-4">
+                                        <div class="h-4 bg-gray-200 rounded-full w-3/4 mx-auto"></div>
+                                    </div>
+                                </div>
+                                <button id="go-to-game-btn" class="hidden mt-6 bg-gradient-to-r from-green-500 to-blue-500 text-white py-3 px-8 rounded-full font-bold shadow-xl transition transform hover:scale-105 text-lg">
+                                    Desvendar meu Amigo!
+                                </button>
+                                <button id="go-to-feedback-btn" class="hidden mt-6 bg-gradient-to-r from-yellow-500 to-orange-500 text-white py-3 px-8 rounded-full font-bold shadow-xl transition transform hover:scale-105 text-lg">
+                                    Escrever Feedback
+                                </button>
+                                <p id="feedback-sent-message" class="hidden mt-6 text-lg text-green-700 font-semibold">
+                                    Feedback enviado! Aguardando o Admin liberar os presentes...
+                                </p>
+                            </div>
+
+                            <!-- Atalhos Rápidos -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <button id="show-history-btn" class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6 text-center transition transform hover:scale-105 hover:shadow-2xl">
+                                    <span class="text-5xl">🎁</span>
+                                    <h3 class="text-xl font-bold text-gray-800 mt-2">Estante de Presentes</h3>
+                                    <p class="text-gray-600">Ver feedbacks recebidos</p>
+                                </button>
+                                <button id="show-mural-btn" class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6 text-center transition transform hover:scale-105 hover:shadow-2xl">
+                                    <span class="text-5xl">🤫</span>
+                                    <h3 class="text-xl font-bold text-gray-800 mt-2">Mural de Dicas</h3>
+                                    <p class="text-gray-600">Deixe uma dica anônima</p>
+                                </button>
+                                <button id="show-quiz-btn" class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6 text-center transition transform hover:scale-105 hover:shadow-2xl md:col-span-2">
+                                    <span class="text-5xl">🧠</span>
+                                    <h3 class="text-xl font-bold text-gray-800 mt-2">Quiz Surpresa de T.I.</h3>
+                                    <p class="text-gray-600">Teste seus conhecimentos</p>
+                                </button>
+                            </div>
+
+                        </div>
+
+                        <!-- Coluna Lateral (Meu Painel Pessoal) -->
+                        <div class="lg:col-span-1 space-y-6">
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Meu Painel Pessoal</h3>
+                                
+                                <!-- Termômetro do Enigma -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Termômetro do Enigma</label>
+                                    <div class="w-full bg-gray-200 rounded-full h-4">
+                                        <div id="enigma-bar" class="bg-gradient-to-r from-cyan-500 to-blue-500 h-4 rounded-full transition-all duration-500" style="width: 20%"></div>
+                                    </div>
+                                    <p id="enigma-text" class="text-xs text-gray-600 mt-1">Seu perfil é fácil de adivinhar.</p>
+                                </div>
+
+                                <!-- Minhas Conquistas (Badges) -->
+                                <h4 class="font-semibold text-gray-800 mb-2">Minhas Conquistas</h4>
+                                <div id="badges-container" class="flex flex-wrap gap-2">
+                                    <!-- Badges são inseridas dinamicamente -->
+                                    <!-- Exemplo de badge: -->
+                                    <!-- <span class="text-3xl" title="Perfil Completo">✅</span> -->
+                                </div>
+                            </div>
+
+                            <!-- Mural de Agradecimentos (Pós-jogo) -->
+                            <div id="mural-agradecimento-container" class="hidden bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Mural de Agradecimentos</h3>
+                                <p class="text-gray-600 mb-4">O jogo acabou! Deixe uma mensagem (não-anônima) para a turma.</p>
+                                <form id="agradecimento-form">
+                                    <textarea id="agradecimento-text" rows="3" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm" placeholder="Foi muito divertido..."></textarea>
+                                    <button type="submit" class="w-full mt-2 bg-pink-500 text-white py-2 px-4 rounded-lg font-semibold shadow-lg transition transform hover:scale-105 hover:bg-pink-600">
+                                        Publicar
+                                    </button>
+                                </form>
+                                <div id="agradecimento-feed" class="mt-4 space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                                    <!-- Mensagens aparecem aqui -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- === PÁGINA: JOGO (Adivinhação e Feedback) === -->
+                <div id="game-page" class="hidden">
+                    <div class="max-w-4xl mx-auto">
+                        <!-- Etapa 1: Adivinhação -->
+                        <div id="guess-container" class_="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8">
+                            <h2 class="text-3xl font-bold text-gray-800 text-center mb-2">Desvende seu Amigo Secreto!</h2>
+                            <p class="text-center text-gray-600 mb-6">Estas são as dicas do seu amigo. Clique para revelar!</p>
+                            
+                            <!-- Dicas com Animação -->
+                            <div id="dicas-container" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                                <!-- Dicas são inseridas dinamicamente -->
+                            </div>
+                            
+                            <!-- Formulário de Adivinhação -->
+                            <form id="guess-form" class="max-w-md mx-auto">
+                                <label for="guess-select" class="block text-sm font-bold text-gray-700 mb-2">Quem você acha que é?</label>
+                                <select id="guess-select" class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                    <option value="">Selecione um nome...</option>
+                                    <!-- Nomes da turma são inseridos aqui -->
+                                </select>
+                                <p id="guess-attempts-text" class="text-center font-medium text-red-600 mt-2">Você tem 3 tentativas.</p>
+                                <button type="submit" class="w-full mt-4 bg-indigo-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-indigo-700 text-lg">
+                                    Palpitar!
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Etapa 2: Feedback (Após acertar) -->
+                        <div id="feedback-container" class="hidden bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8 mt-6">
+                            <div class="text-center mb-6">
+                                <h2 class="text-3xl font-bold text-green-600">Parabéns, Detetive!</h2>
+                                <p class="text-lg text-gray-700">Você descobriu que seu amigo secreto é <strong id="amigo-name" class="mx-1">...</strong>!</p>
+                                <p class="text-sm text-gray-500">(O nome foi ocultado novamente por segurança)</p>
+                            </div>
+                            
+                            <hr class="my-6">
+                            
+                            <h3 class="text-2xl font-bold text-gray-800 mb-4">Hora do Presente (Feedback)</h3>
+                            
+                            <!-- Dicas de Bom Feedback -->
+                            <div class="bg-blue-50 border-l-4 border-blue-400 text-blue-800 p-4 rounded-r-lg mb-6">
+                                <h4 class="font-bold">Dicas para um Bom Feedback!</h4>
+                                <ul class="list-disc list-inside text-sm mt-2">
+                                    <li>Seja gentil e construtivo.</li>
+                                    <li>Foque em comportamentos e ações, não na personalidade.</li>
+                                    <li>O objetivo é ajudar a pessoa a crescer e se sentir bem.</li>
+                                </ul>
+                            </div>
+
+                            <form id="feedback-form">
+                                <div class="mb-4">
+                                    <label for="feedback-admiro" class="block text-sm font-bold text-gray-700 mb-1">Algo que admiro em você (positivo):</label>
+                                    <textarea id="feedback-admiro" rows="3" required class="w-full p-2 border border-gray-300 rounded-lg shadow-sm" placeholder="Eu realmente gosto de como você..."></textarea>
+                                </div>
+                                <div class="mb-4">
+                                    <label for="feedback-sugestao" class="block text-sm font-bold text-gray-700 mb-1">Uma sugestão construtiva (opcional):</label>
+                                    <textarea id="feedback-sugestao" rows="2" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm" placeholder="Talvez você pudesse tentar..."></textarea>
+                                </div>
+                                
+                                <hr class="my-6">
+
+                                <!-- Escolha do Presente -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-bold text-gray-700 mb-2">Tipo de Presente:</label>
+                                    <div class="flex gap-4">
+                                        <label class="flex-1 p-4 border border-gray-300 rounded-lg cursor-pointer has-[:checked]:bg-indigo-50 has-[:checked]:border-indigo-500">
+                                            <input type="radio" name="presente-tipo" value="real" class="sr-only" required>
+                                            <span class="text-2xl">🎁</span>
+                                            <h4 class="font-bold">Presente Real</h4>
+                                            <p class="text-sm text-gray-600">Algo que você daria de verdade.</p>
+                                        </label>
+                                        <label class="flex-1 p-4 border border-gray-300 rounded-lg cursor-pointer has-[:checked]:bg-purple-50 has-[:checked]:border-purple-500">
+                                            <input type="radio" name="presente-tipo" value="zueira" class="sr-only" required>
+                                            <span class="text-2xl">🤪</span>
+                                            <h4 class="font-bold">Presente da Zueira</h4>
+                                            <p class="text-sm text-gray-600">Uma brincadeira de bom gosto.</p>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="presente-nome" class="block text-sm font-bold text-gray-700 mb-1">Qual seria o presente?</label>
+                                    <input type="text" id="presente-nome" required class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm" placeholder="Ex: Um fone de ouvido / Um abacaxi">
+                                </div>
+                                <div class="mb-4">
+                                    <label for="presente-justificativa" class="block text-sm font-bold text-gray-700 mb-1">Por que você daria esse presente?</label>
+                                    <textarea id="presente-justificativa" rows="2" required class="w-full p-2 border border-gray-300 rounded-lg shadow-sm" placeholder="Porque você..."></textarea>
+                                </div>
+                                
+                                <button type="submit" class="w-full mt-4 bg-green-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-green-700 text-lg">
+                                    Enviar Presente Anônimo!
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- === PÁGINA: HISTÓRICO (Estante de Presentes) === -->
+                <div id="history-page" class="hidden">
+                    <button class="mb-4 text-indigo-600 font-medium hover:underline" id="back-to-dashboard-1">
+                        &larr; Voltar ao Painel
+                    </button>
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Minha Estante de Presentes</h2>
+                    <div id="history-container" class="space-y-6">
+                        <!-- Presentes recebidos são inseridos aqui -->
+                        <!-- Exemplo de Card de Presente -->
+                        <!-- 
+                        <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                            <span class="text-xs font-bold uppercase text-purple-600">Rodada 1</span>
+                            <div class="mt-4">
+                                <h4 class="font-bold text-gray-700">Feedback Recebido:</h4>
+                                <p class="text-gray-600 mt-1 italic">"Admiro como você sempre ajuda os outros."</p>
+                                <p class="text-gray-600 mt-1 italic">"Sugestão: Tente falar um pouco mais alto nas apresentações!"</p>
+                            </div>
+                            <div class="mt-4 pt-4 border-t">
+                                <h4 class="font-bold text-gray-700">Presente Recebido: 🎁 Presente Real</h4>
+                                <p class="text-lg font-semibold text-gray-800 mt-1">Um livro de Python</p>
+                                <p class="text-gray-600 mt-1 italic">"Porque você disse que queria aprender!"</p>
+                            </div>
+                            <div class="mt-4 pt-4 border-t flex items-center justify-between">
+                                <span class="text-sm text-gray-500">Reaja a esta mensagem:</span>
+                                <div class="flex space-x-2">
+                                    <button class="text-2xl transition transform hover:scale-125">❤️</button>
+                                    <button class="text-2xl transition transform hover:scale-125">💡</button>
+                                    <button class="text-2xl transition transform hover:scale-125">🙏</button>
+                                    <button class="text-2xl transition transform hover:scale-125">😂</button>
+                                </div>
+                            </div>
+                        </div> 
+                        -->
+                    </div>
+                </div>
+                
+                <!-- === PÁGINA: MURAL DE DICAS === -->
+                <div id="mural-page" class="hidden">
+                    <button class="mb-4 text-indigo-600 font-medium hover:underline" id="back-to-dashboard-2">
+                        &larr; Voltar ao Painel
+                    </button>
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Mural de Dicas</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Coluna de Envio -->
+                        <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                            <h3 class="text-xl font-bold text-gray-800 mb-4">Deixar uma Dica Extra</h3>
+                            <p class="text-gray-600 text-sm mb-4">Deixe uma dica anônima extra sobre você para ajudar seu amigo secreto. O Admin precisa aprovar.</p>
+                            <form id="mural-dica-form">
+                                <textarea id="mural-dica-text" rows="3" class="w-full p-2 border border-gray-300 rounded-lg shadow-sm" placeholder="Ex: A cor da minha mochila é..."></textarea>
+                                <button type="submit" class="w-full mt-2 bg-purple-600 text-white py-2 px-4 rounded-lg font-semibold shadow-lg transition transform hover:scale-105 hover:bg-purple-700">
+                                    Enviar Dica Anônima
+                                </button>
+                            </form>
+                        </div>
+                        <!-- Coluna de Dicas Aprovadas -->
+                        <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                            <h3 class="text-xl font-bold text-gray-800 mb-4">Dicas Aprovadas da Turma</h3>
+                            <div id="mural-dicas-feed" class="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+                                <p class="text-gray-500">Nenhuma dica no mural ainda...</p>
+                                <!-- Dicas aprovadas: <p class="bg-gray-100 p-3 rounded-lg italic">"Dica aqui..."</p> -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- === PÁGINA: QUIZ SURPRESA === -->
+                <div id="quiz-page" class="hidden">
+                    <button class="mb-4 text-indigo-600 font-medium hover:underline" id="back-to-dashboard-3">
+                        &larr; Voltar ao Painel
+                    </button>
+                    <div class="max-w-2xl mx-auto bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8">
+                        <h2 class="text-3xl font-bold text-gray-800 text-center mb-6">Quiz Surpresa de T.I.</h2>
+                        <div id="quiz-container">
+                            <h3 id="quiz-question" class="text-xl font-semibold text-gray-800 mb-4">Qual tag HTML é usada para criar um link?</h3>
+                            <div id="quiz-options" class="space-y-3">
+                                <button class="quiz-option-btn w-full text-left p-4 bg-gray-100 rounded-lg shadow-sm hover:bg-indigo-100 transition">A. &lt;link&gt;</button>
+                                <button class="quiz-option-btn w-full text-left p-4 bg-gray-100 rounded-lg shadow-sm hover:bg-indigo-100 transition">B. &lt;a&gt;</button>
+                                <button class="quiz-option-btn w-full text-left p-4 bg-gray-100 rounded-lg shadow-sm hover:bg-indigo-100 transition">C. &lt;href&gt;</button>
+                                <button class="quiz-option-btn w-full text-left p-4 bg-gray-100 rounded-lg shadow-sm hover:bg-indigo-100 transition">D. &lt;p&gt;</button>
+                            </div>
+                            <button id="quiz-next-btn" class="w-full mt-6 bg-indigo-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-indigo-700 hidden">
+                                Próxima Pergunta
+                            </button>
+                        </div>
+                        <div id="quiz-score-container" class="text-center hidden">
+                            <h3 class="text-2xl font-bold text-gray-800">Quiz Completo!</h3>
+                            <p class="text-lg text-gray-600 mt-2">Seu placar: <span id="quiz-score" class="font-bold">0</span> de 10</p>
+                            <button id="quiz-restart-btn" class="mt-4 bg-purple-600 text-white py-2 px-4 rounded-lg font-semibold shadow-lg transition transform hover:scale-105 hover:bg-purple-700">
+                                Tentar Novamente
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- === PÁGINA: PAINEL DO ADMINISTRADOR === -->
+                <div id="admin-page" class="hidden">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Painel do Administrador</h2>
+                    
+                    <!-- Seletor de Turma (para admin) -->
+                    <div class="mb-6 max-w-sm">
+                        <label for="admin-turma-select" class="block text-sm font-bold text-gray-700 mb-1">Gerenciando Turma:</label>
+                        <select id="admin-turma-select" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            <!-- Opções de turma carregadas aqui -->
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Coluna 1: Controle da Rodada -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Controle da Rodada</h3>
+                                <div class="space-y-4">
+                                    <button id="admin-start-round-btn" class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-blue-700 text-lg">
+                                        Iniciar Nova Rodada
+                                    </button>
+                                    <button id="admin-release-gifts-btn" class="w-full bg-green-600 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-green-700 text-lg" disabled>
+                                        Liberar Entrega de Presentes
+                                    </button>
+                                    <button id="admin-enable-thanks-btn" class="w-full bg-pink-500 text-white py-3 px-6 rounded-lg font-bold shadow-lg transition transform hover:scale-105 hover:bg-pink-600 text-lg">
+                                        Habilitar Mural de Agradecimentos
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Checklist da Rodada -->
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Checklist da Rodada (Em Tempo Real)</h3>
+                                <div id="admin-checklist" class="space-y-3">
+                                    <!-- Status da turma carregado aqui -->
+                                    <p class="text-gray-500">Selecione uma turma para ver o progresso.</p>
+                                </div>
+                            </div>
+
+                            <!-- Gerenciar Mural de Dicas -->
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Aprovar Dicas do Mural</h3>
+                                <div id="admin-mural-approval" class="space-y-3 max-h-64 overflow-y-auto custom-scrollbar">
+                                    <p class="text-gray-500">Nenhuma dica pendente.</p>
+                                    <!-- Dicas pendentes: 
+                                    <div class="flex justify-between items-center bg-gray-100 p-2 rounded-lg">
+                                        <p class="italic">"Dica pendente..."</p>
+                                        <div class="space-x-2">
+                                            <button class="text-green-600 hover:text-green-800">Aprovar</button>
+                                            <button class="text-red-600 hover:text-red-800">Rejeitar</button>
+                                        </div>
+                                    </div> 
+                                    -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Coluna 2: Relatórios -->
+                        <div class="lg:col-span-1 space-y-6">
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Nuvem de Palavras</h3>
+                                <p class="text-sm text-gray-600 mb-2">Baseado nos feedbacks "Admiro".</button>
+                                <button id="admin-generate-wordcloud" class="w-full mb-4 bg-purple-600 text-white py-2 px-4 rounded-lg font-semibold shadow-lg transition transform hover:scale-105 hover:bg-purple-700">
+                                    Gerar/Atualizar Nuvem
+                                </button>
+                                <div class="w-full h-64 bg-gray-100 rounded-lg flex items-center justify-center text-gray-500">
+                                    <canvas id="wordcloud-canvas" class="w-full h-full"></canvas>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+                                <h3 class="text-xl font-bold text-gray-800 mb-4">Relatório Final (Stats)</h3>
+                                <div id="admin-stats" class="space-y-2 text-gray-700">
+                                    <p><strong>Participantes Ativos:</strong> <span id="stat-participantes">0</span></p>
+                                    <p><strong>Rodadas Completas:</strong> <span id="stat-rodadas">0</span></p>
+                                    <p><strong>Total de Feedbacks:</strong> <span id="stat-feedbacks">0</span></p>
+                                    <p><strong>Taxa de Engajamento:</strong> <span id="stat-engajamento">0%</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+    
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas" class="fixed inset-0 z-40 w-full h-full pointer-events-none"></canvas>
+
+    <!-- === MÓDULO JAVASCRIPT (Firebase e Lógica da Aplicação) === -->
+    <script type="module">
+        // Importações do Firebase (use a versão 11.x+)
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInWithEmailAndPassword, 
+            createUserWithEmailAndPassword, 
+            signOut, 
+            onAuthStateChanged,
+            signInAnonymously,
+            signInWithCustomToken
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            getDoc, 
+            setDoc, 
+            updateDoc, 
+            addDoc,
+            collection, 
+            query, 
+            where, 
+            getDocs, 
+            onSnapshot,
+            increment,
+            arrayUnion,
+            serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- VARIÁVEIS GLOBAIS E DE ESTADO ---
+        
+        // Configuração do Firebase (puxada do ambiente Canvas)
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'conexao-secreta-default';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, auth, db;
+        let currentUserId = null;
+        let currentUserData = null; // Armazena {nome, turma, avatar, isAdmin, ...}
+        let currentTurmaState = null; // Armazena o estado da turma (round atual, status)
+        let currentRoundUserDoc = null; // Armazena o doc do usuário na rodada (targetId, guessed, ...)
+        
+        let classmatesList = []; // Lista de { id, nome } da turma
+        let myConfetti; // Instância do Confetti
+        
+        // DOM Elements
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const messageToast = document.getElementById('message-toast');
+        const messageText = document.getElementById('message-text');
+        
+        const authContainer = document.getElementById('auth-container');
+        const appContainer = document.getElementById('app-container');
+        
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const showLoginBtn = document.getElementById('show-login-btn');
+        const showRegisterBtn = document.getElementById('show-register-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        const pages = {
+            'profile-setup': document.getElementById('profile-setup-page'),
+            'dashboard': document.getElementById('dashboard-page'),
+            'game': document.getElementById('game-page'),
+            'history': document.getElementById('history-page'),
+            'mural': document.getElementById('mural-page'),
+            'quiz': document.getElementById('quiz-page'),
+            'admin': document.getElementById('admin-page'),
+        };
+
+        const profileSetupForm = document.getElementById('profile-setup-form');
+        const guessForm = document.getElementById('guess-form');
+        const feedbackForm = document.getElementById('feedback-form');
+        
+        const avatarPicker = document.getElementById('avatar-picker');
+        const colorPicker = document.getElementById('color-picker');
+        const mainBackground = document.getElementById('main-background');
+        
+        const turmasList = ["1IATEC-ANCHIETA", "1MA-CHAMPAGNAT", "1MB-CHAMPAGNAT", "1TB-CHAMPAGNAT", "1MATEC-OLYMPIA"];
+        const avatars = ['😀', '😎', '🥳', '🤔', '🚀', '🤖', '👽', '🧠', '🔥', 'T', '👾', '🦊'];
+        const colors = [
+            { name: 'indigo', from: 'from-indigo-500', to: 'to-purple-500' },
+            { name: 'teal', from: 'from-teal-500', to: 'to-cyan-500' },
+            { name: 'rose', from: 'from-rose-500', to: 'to-pink-500' },
+            { name: 'amber', from: 'from-amber-500', to: 'to-orange-500' },
+            { name: 'green', from: 'from-green-500', to: 'to-lime-500' },
+        ];
+
+        // --- FUNÇÕES UTILITÁRIAS ---
+
+        /** Mostra/Esconde o overlay de carregamento */
+        function showLoading(show) {
+            loadingOverlay.classList.toggle('hidden', !show);
+        }
+
+        /** Mostra uma mensagem toast (substitui alert) */
+        function showMessage(message, isError = false) {
+            messageText.innerText = message;
+            messageToast.classList.remove('hidden', 'translate-x-[200%]', 'bg-red-600', 'bg-green-600');
+            
+            if (isError) {
+                messageToast.classList.add('bg-red-600');
+            } else {
+                messageToast.classList.add('bg-green-600');
+            }
+            
+            messageToast.classList.add('opacity-100');
+
+            setTimeout(() => {
+                messageToast.classList.add('translate-x-[200%]');
+                messageToast.classList.remove('opacity-100');
+            }, 3000);
+        }
+
+        /** "Roteador" simples para mostrar a página correta */
+        function showPage(pageName) {
+            Object.values(pages).forEach(page => page.classList.add('hidden'));
+            if (pages[pageName]) {
+                pages[pageName].classList.remove('hidden');
+                document.getElementById('page-content').scrollTop = 0; // Rola para o topo
+            } else {
+                console.error(`Página não encontrada: ${pageName}`);
+                pages['dashboard'].classList.remove('hidden'); // Fallback
+            }
+        }
+        
+        /** Lança confetes */
+        function launchConfetti() {
+            if (!myConfetti) {
+                const canvas = document.getElementById('confetti-canvas');
+                myConfetti = confetti.create(canvas, {
+                    resize: true,
+                    useWorker: true
+                });
+            }
+            myConfetti({
+                particleCount: 150,
+                spread: 100,
+                origin: { y: 0.6 }
+            });
+        }
+        
+        /** Aplica o tema de cor do usuário */
+        function applyUserTheme(colorName) {
+            const theme = colors.find(c => c.name === colorName) || colors[0];
+            mainBackground.classList.remove(...colors.flatMap(c => [c.from, c.to]));
+            mainBackground.classList.add(theme.from, theme.to);
+        }
+
+        /** Popula os seletores de avatar e cor */
+        function populatePickers() {
+            // Avatares
+            avatars.forEach(avatar => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-3xl p-2 rounded-lg transition transform hover:scale-125 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+                btn.textContent = avatar;
+                btn.onclick = () => {
+                    document.getElementById('profile-avatar').value = avatar;
+                    // Remove seleção anterior
+                    avatarPicker.querySelectorAll('button').forEach(b => b.classList.remove('bg-indigo-200', 'ring-2', 'ring-indigo-500'));
+                    // Marca selecionado
+                    btn.classList.add('bg-indigo-200', 'ring-2', 'ring-indigo-500');
+                };
+                avatarPicker.appendChild(btn);
+            });
+            
+            // Cores
+            colors.forEach(color => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-10 h-10 rounded-full ${color.from} ${color.to} bg-gradient-to-br border-2 border-white transition transform hover:scale-110 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-indigo-500`;
+                btn.onclick = () => {
+                    document.getElementById('profile-color').value = color.name;
+                    colorPicker.querySelectorAll('button').forEach(b => b.classList.remove('ring-4', 'ring-offset-2', 'ring-indigo-500'));
+                    btn.classList.add('ring-4', 'ring-offset-2', 'ring-indigo-500');
+                };
+                colorPicker.appendChild(btn);
+            });
+        }
+
+        // --- LÓGICA DE AUTENTICAÇÃO E INICIALIZAÇÃO ---
+
+        /** Inicializa o Firebase e o listener de autenticação */
+        async function initialize() {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                onAuthStateChanged(auth, handleAuthStateChange);
+                
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    // Se não houver token, tenta logar anonimamente (ou mostra tela de login)
+                    // Para este app, o login é obrigatório, então não faremos signInAnonymously aqui.
+                    console.log("Nenhum token inicial, aguardando login manual.");
+                    if (!auth.currentUser) {
+                         showLoading(false);
+                         authContainer.classList.remove('hidden');
+                         appContainer.classList.add('hidden');
+                    }
+                }
+            } catch (error) {
+                console.error("Erro ao inicializar Firebase:", error);
+                showMessage("Erro crítico ao carregar a plataforma.", true);
+            }
+        }
+        
+        /** Gerencia mudanças no estado de autenticação */
+        async function handleAuthStateChange(user) {
+            showLoading(true);
+            if (user) {
+                currentUserId = user.uid;
+                
+                // Buscar dados do perfil do usuário no Firestore
+                await fetchUserProfile(user.uid);
+                
+                authContainer.classList.add('hidden');
+                appContainer.classList.remove('hidden');
+                
+            } else {
+                // Usuário deslogado
+                currentUserId = null;
+                currentUserData = null;
+                authContainer.classList.remove('hidden');
+                appContainer.classList.add('hidden');
+                showLoading(false);
+            }
+        }
+
+        /** Busca o perfil do usuário e decide para onde rotear */
+        async function fetchUserProfile(uid) {
+            try {
+                const userDocRef = doc(db, "artifacts", appId, "users", uid);
+                const userDocSnap = await getDoc(userDocRef);
+
+                if (userDocSnap.exists()) {
+                    currentUserData = userDocSnap.data();
+                    
+                    // Atualiza UI do Header
+                    document.getElementById('user-name-header').textContent = currentUserData.nome.split(' ')[0];
+                    document.getElementById('user-avatar-header').textContent = currentUserData.avatar;
+                    applyUserTheme(currentUserData.themeColor);
+
+                    // Verifica se é Admin
+                    if (currentUserData.isAdmin) {
+                        showPage('admin');
+                        await setupAdminPage(); // Configura a página de admin
+                    } else {
+                        // Usuário normal
+                        showPage('dashboard');
+                        await setupDashboard(); // Configura o dashboard
+                    }
+                    
+                    // Inicia o listener da turma (para todos, exceto admin que seleciona)
+                    if (currentUserData.turma && !currentUserData.isAdmin) {
+                        listenToTurmaState(currentUserData.turma);
+                        listenToUserRound(currentUserData.turma);
+                    }
+                    
+                } else {
+                    // Novo usuário, precisa configurar o perfil
+                    console.log("Perfil não encontrado, redirecionando para setup.");
+                    showPage('profile-setup');
+                }
+            } catch (error) {
+                console.error("Erro ao buscar perfil:", error);
+                showMessage("Não foi possível carregar seu perfil.", true);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // --- LÓGICA DE EVENTOS (Formulários e Botões) ---
+
+        /** Alterna entre forms de login e registro */
+        showRegisterBtn.onclick = () => {
+            loginForm.classList.add('hidden');
+            registerForm.classList.remove('hidden');
+        };
+        showLoginBtn.onclick = () => {
+            registerForm.classList.add('hidden');
+            loginForm.classList.remove('hidden');
+        };
+
+        /** Handle Login */
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoading(true);
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                // onAuthStateChanged cuidará do resto
+            } catch (error) {
+                showMessage("Email ou senha inválidos.", true);
+                showLoading(false);
+            }
+        });
+
+        /** Handle Register */
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoading(true);
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                // onAuthStateChanged cuidará do resto, levando para o profile-setup
+            } catch (error) {
+                showMessage("Erro ao criar conta: " + error.message, true);
+                showLoading(false);
+            }
+        });
+
+        /** Handle Logout */
+        logoutBtn.addEventListener('click', async () => {
+            showLoading(true);
+            await signOut(auth);
+            // onAuthStateChanged cuidará do resto
+        });
+
+        /** Handle Profile Setup */
+        profileSetupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoading(true);
+            
+            const user = auth.currentUser;
+            if (!user) {
+                showMessage("Usuário não autenticado. Faça login.", true);
+                showLoading(false);
+                return;
+            }
+
+            const profileData = {
+                email: user.email,
+                nome: document.getElementById('profile-nome').value,
+                turma: document.getElementById('profile-turma').value,
+                avatar: document.getElementById('profile-avatar').value,
+                themeColor: document.getElementById('profile-color').value,
+                dicas: {
+                    dica1: document.getElementById('profile-dica1').value,
+                    tec1: document.getElementById('profile-tec1').value,
+                    tec2: document.getElementById('profile-tec2').value,
+                    tec3: document.getElementById('profile-tec3').value,
+                },
+                // Lógica de Admin simples (pode ser melhorada)
+                isAdmin: user.email.includes('admin@conexao.com'),
+                createdAt: serverTimestamp(),
+                previousTargets: [], // Para regra de não-repetição
+                stats: {
+                    roundsCompleted: 0,
+                    guessAttemptsReceived: 0,
+                    badges: ['perfil-completo'] // Ganha a primeira badge
+                }
+            };
+            
+            // Validação simples
+            if (!profileData.nome || !profileData.turma || !profileData.avatar || !profileData.themeColor || !profileData.dicas.dica1) {
+                showMessage("Preencha todos os campos obrigatórios!", true);
+                showLoading(false);
+                return;
+            }
+
+            try {
+                // Salva o perfil do usuário
+                const userDocRef = doc(db, "artifacts", appId, "users", user.uid);
+                await setDoc(userDocRef, profileData);
+                
+                // Adiciona o usuário à lista de membros da turma (para o admin e sorteio)
+                const turmaDocRef = doc(db, "artifacts", appId, "turmas", profileData.turma);
+                await setDoc(turmaDocRef, { 
+                    members: arrayUnion({
+                        uid: user.uid,
+                        nome: profileData.nome
+                    }) 
+                }, { merge: true });
+
+                // Recarrega o perfil local e vai para o dashboard
+                await fetchUserProfile(user.uid);
+                
+            } catch (error) {
+                console.error("Erro ao salvar perfil:", error);
+                showMessage("Erro ao salvar seu perfil.", true);
+                showLoading(false);
+            }
+        });
+        
+        /** Handle Guess */
+        guessForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentRoundUserDoc || !currentTurmaState) return;
+            
+            showLoading(true);
+            const guessedUserId = document.getElementById('guess-select').value;
+            const targetId = currentRoundUserDoc.targetId;
+            const roundNum = currentTurmaState.currentRound;
+            
+            try {
+                if (guessedUserId === targetId) {
+                    // ACERTOU!
+                    launchConfetti();
+                    showMessage("Parabéns, você acertou!", false);
+
+                    // Atualiza o estado do usuário na rodada
+                    const userRoundDocRef = doc(db, "artifacts", appId, "users", currentUserId, "rounds", String(roundNum));
+                    await updateDoc(userRoundDocRef, {
+                        guessed: true,
+                        guessAttempts: currentRoundUserDoc.guessAttempts
+                    });
+                    
+                    // Adiciona badge "Detetive de Primeira"
+                    if (currentRoundUserDoc.guessAttempts === 3) {
+                         const userDocRef = doc(db, "artifacts", appId, "users", currentUserId);
+                         await updateDoc(userDocRef, { "stats.badges": arrayUnion('detetive-primeira') });
+                    }
+                    
+                    // Mostra a seção de feedback
+                    await setupFeedbackSection(targetId);
+                    
+                } else {
+                    // ERROU!
+                    const newAttempts = currentRoundUserDoc.guessAttempts - 1;
+                    
+                    // Atualiza o estado do usuário na rodada
+                    const userRoundDocRef = doc(db, "artifacts", appId, "users", currentUserId, "rounds", String(roundNum));
+                    await updateDoc(userRoundDocRef, {
+                        guessAttempts: newAttempts
+                    });
+                    // (o listener onSnapshot vai atualizar 'currentRoundUserDoc' e a UI)
+                    
+                    // Incrementa o "Termômetro do Enigma" do alvo
+                    const targetUserDocRef = doc(db, "artifacts", appId, "users", targetId);
+                    await updateDoc(targetUserDocRef, { "stats.guessAttemptsReceived": increment(1) });
+                    
+                    if (newAttempts <= 0) {
+                        showMessage("Que pena! Suas tentativas acabaram.", true);
+                        // Trava o formulário (o listener vai fazer isso)
+                    } else {
+                        showMessage(`Quase lá! Tente de novo. ${newAttempts} tentativas restantes.`, true);
+                    }
+                }
+            } catch (error) {
+                console.error("Erro ao palpitar:", error);
+                showMessage("Erro ao enviar seu palpite.", true);
+            } finally {
+                showLoading(false);
+            }
+        });
+        
+        /** Handle Feedback Submit */
+        feedbackForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentRoundUserDoc || !currentTurmaState) return;
+            
+            showLoading(true);
+            
+            const roundNum = currentTurmaState.currentRound;
+            const targetId = currentRoundUserDoc.targetId;
+            
+            const feedbackData = {
+                from: currentUserId, // Fica anônimo para o receptor
+                round: roundNum,
+                feedbackAdmiro: document.getElementById('feedback-admiro').value,
+                feedbackSugestao: document.getElementById('feedback-sugestao').value,
+                presenteTipo: document.querySelector('input[name="presente-tipo"]:checked').value,
+                presenteNome: document.getElementById('presente-nome').value,
+                presenteJustificativa: document.getElementById('presente-justificativa').value,
+                createdAt: serverTimestamp(),
+                reactions: {} // { '❤️': 0, '💡': 0, ... }
+            };
+            
+            try {
+                // Adiciona o "presente" à coleção do *receptor*
+                const receivedGiftsColRef = collection(db, "artifacts", appId, "users", targetId, "receivedGifts");
+                await addDoc(receivedGiftsColRef, feedbackData);
+                
+                // Marca que o *envidador* enviou o feedback
+                const userRoundDocRef = doc(db, "artifacts", appId, "users", currentUserId, "rounds", String(roundNum));
+                await updateDoc(userRoundDocRef, {
+                    feedbackSent: true
+                });
+                
+                showMessage("Feedback enviado com sucesso!", false);
+                showPage('dashboard'); // Volta ao dashboard (listener vai atualizar a UI)
+                
+            } catch (error) {
+                console.error("Erro ao enviar feedback:", error);
+                showMessage("Erro ao enviar seu feedback.", true);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        // --- NAVEGAÇÃO ENTRE PÁGINAS ---
+        document.getElementById('show-history-btn').onclick = () => setupHistoryPage();
+        document.getElementById('show-mural-btn').onclick = () => setupMuralPage();
+        document.getElementById('show-quiz-btn').onclick = () => setupQuizPage();
+        document.getElementById('back-to-dashboard-1').onclick = () => showPage('dashboard');
+        document.getElementById('back-to-dashboard-2').onclick = () => showPage('dashboard');
+        document.getElementById('back-to-dashboard-3').onclick = () => showPage('dashboard');
+        document.getElementById('go-to-game-btn').onclick = () => setupGamePage();
+        document.getElementById('go-to-feedback-btn').onclick = async () => {
+            // Caso o usuário acerte e saia, ele pode voltar direto pro feedback
+            await setupFeedbackSection(currentRoundUserDoc.targetId);
+            showPage('game');
+        };
+
+        // --- LISTENERS DE DADOS (Tempo Real) ---
+
+        /** Ouve o estado da Turma (status da rodada) */
+        function listenToTurmaState(turmaId) {
+            const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+            onSnapshot(turmaDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    currentTurmaState = docSnap.data();
+                    console.log("Turma state updated:", currentTurmaState);
+                    // Atualiza a lista de colegas (para adivinhação)
+                    classmatesList = currentTurmaState.members || [];
+                    
+                    // Atualiza o dashboard do usuário baseado no estado da turma
+                    updateDashboardUI();
+                } else {
+                    console.warn("Documento da turma não encontrado.");
+                }
+            }, (error) => {
+                console.error("Erro ao ouvir estado da turma:", error);
+            });
+        }
+        
+        /** Ouve o estado do *usuário* na rodada atual (quem ele tirou, se acertou, etc) */
+        function listenToUserRound(turmaId) {
+            if (!currentTurmaState || !currentTurmaState.currentRound) {
+                // Se currentTurmaState for nulo, tenta buscar
+                const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+                getDoc(turmaDocRef).then(docSnap => {
+                    if (docSnap.exists() && docSnap.data().currentRound) {
+                        const roundNum = docSnap.data().currentRound;
+                        attachUserRoundListener(roundNum);
+                    } else {
+                        console.log("Nenhuma rodada ativa para ouvir.");
+                        currentRoundUserDoc = null; // Garante que está nulo
+                        updateDashboardUI(); // Atualiza dashboard com estado nulo
+                    }
+                });
+            } else {
+                // Se já tem o estado, usa o número da rodada
+                attachUserRoundListener(currentTurmaState.currentRound);
+            }
+        }
+        
+        let unsubUserRound = null; // Variável para guardar a função de unsubscribe
+        
+        function attachUserRoundListener(roundNum) {
+            // Se já existe um listener, cancela antes de criar um novo
+            if (unsubUserRound) {
+                unsubUserRound();
+            }
+            
+            const userRoundDocRef = doc(db, "artifacts", appId, "users", currentUserId, "rounds", String(roundNum));
+            
+            unsubUserRound = onSnapshot(userRoundDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    currentRoundUserDoc = docSnap.data();
+                    console.log("User round doc updated:", currentRoundUserDoc);
+                } else {
+                    console.log(`Doc da rodada ${roundNum} do usuário não existe.`);
+                    currentRoundUserDoc = null;
+                }
+                // Atualiza a UI do dashboard e do jogo
+                updateDashboardUI();
+                if (pages['game'].classList.contains('hidden') === false) {
+                    // Se o usuário está na página do jogo, atualiza ela
+                    setupGamePageUI();
+                }
+            }, (error) => {
+                console.error(`Erro ao ouvir doc da rodada ${roundNum} do usuário:`, error);
+            });
+        }
+        
+        // --- LÓGICA DE CONFIGURAÇÃO DE PÁGINAS (Usuário) ---
+
+        /** Configura o Dashboard (Painel Pessoal) */
+        async function setupDashboard() {
+            // Atualiza o Termômetro do Enigma
+            const enigmaBar = document.getElementById('enigma-bar');
+            const enigmaText = document.getElementById('enigma-text');
+            const attempts = currentUserData.stats.guessAttemptsReceived || 0;
+            let enigmaWidth = 20; // Base
+            if (attempts > 0) enigmaWidth = 40;
+            if (attempts > 2) enigmaWidth = 60;
+            if (attempts > 4) enigmaWidth = 80;
+            if (attempts > 6) enigmaWidth = 100;
+            enigmaBar.style.width = `${enigmaWidth}%`;
+            enigmaText.textContent = attempts === 0 ? "Seu perfil é fácil de adivinhar." : 
+                                     (attempts < 4 ? "Você está dando trabalho!" : "Você é um mestre do enigma!");
+
+            // Atualiza Badges
+            const badgesContainer = document.getElementById('badges-container');
+            badgesContainer.innerHTML = '';
+            const badgesMap = {
+                'perfil-completo': { icon: '✅', title: 'Perfil Completo' },
+                'detetive-primeira': { icon: '🕵️', title: 'Detetive de Primeira' },
+                'veterano': { icon: '🎖️', title: 'Veterano(a) da Conexão (3+ rodadas)' },
+                'escritor-ouro': { icon: '✍️', title: 'Escritor(a) de Ouro' },
+                'queridinho-anonimo': { icon: '❤️', title: 'Queridinho(a) Anônimo(a)' },
+                // ...outras badges
+            };
+            const userBadges = currentUserData.stats.badges || [];
+            userBadges.forEach(badgeId => {
+                if (badgesMap[badgeId]) {
+                    const badge = badgesMap[badgeId];
+                    badgesContainer.innerHTML += `<span class="text-3xl" title="${badge.title}">${badge.icon}</span>`;
+                }
+            });
+            
+            // Ouve as rodadas (a função é chamada no fetchUserProfile)
+            listenToUserRound(currentUserData.turma);
+        }
+
+        /** Atualiza a UI do Dashboard com base no estado (chamado pelos listeners) */
+        function updateDashboardUI() {
+            const statusContainer = document.getElementById('round-status-container');
+            const goToGameBtn = document.getElementById('go-to-game-btn');
+            const goToFeedbackBtn = document.getElementById('go-to-feedback-btn');
+            const feedbackSentMsg = document.getElementById('feedback-sent-message');
+
+            // Reseta botões
+            goToGameBtn.classList.add('hidden');
+            goToFeedbackBtn.classList.add('hidden');
+            feedbackSentMsg.classList.add('hidden');
+            
+            if (!currentTurmaState || !currentTurmaState.status || currentTurmaState.status === 'waiting') {
+                statusContainer.innerHTML = `
+                    <p class="text-lg text-gray-600">O Administrador ainda não iniciou a rodada. Aguarde...</p>
+                    <div class="animate-pulse mt-4">
+                        <div class="h-4 bg-gray-200 rounded-full w-3/4 mx-auto"></div>
+                    </div>`;
+            } else if (currentTurmaState.status === 'guessing') {
+                // Rodada ativa, verifica o estado do *usuário*
+                if (!currentRoundUserDoc) {
+                    statusContainer.innerHTML = `<p class="text-lg text-red-600">Erro! Você não foi incluído nesta rodada. Fale com o admin.</p>`;
+                } else if (currentRoundUserDoc.feedbackSent) {
+                    statusContainer.innerHTML = `<p class="text-lg text-green-700 font-semibold">Feedback enviado! Aguardando o Admin liberar os presentes...</p>`;
+                } else if (currentRoundUserDoc.guessed) {
+                    statusContainer.innerHTML = `<p class="text-lg text-blue-700">Você já descobriu seu amigo! Falta enviar o feedback.</p>`;
+                    goToFeedbackBtn.classList.remove('hidden');
+                } else if (currentRoundUserDoc.guessAttempts <= 0) {
+                     statusContainer.innerHTML = `<p class="text-lg text-red-700">Que pena! Suas tentativas acabaram nesta rodada.</p>`;
+                } else {
+                    statusContainer.innerHTML = `<p class="text-lg text-indigo-700 font-semibold">Sorteio realizado! 🕵️</p>`;
+                    goToGameBtn.classList.remove('hidden');
+                }
+            } else if (currentTurmaState.status === 'revealed') {
+                statusContainer.innerHTML = `
+                    <p class="text-lg text-green-700 font-bold">Presentes Entregues! 🎁</p>
+                    <p class="text-gray-600">Confira sua "Estante de Presentes" para ver o que você recebeu!</p>`;
+            }
+            
+            // Mostra mural de agradecimento se habilitado
+            document.getElementById('mural-agradecimento-container').classList.toggle('hidden', !currentTurmaState?.thanksMuralEnabled);
+        }
+        
+        /** Configura a página do Jogo (Adivinhação) */
+        async function setupGamePage() {
+            showPage('game');
+            showLoading(true);
+            try {
+                if (!currentRoundUserDoc) {
+                    showMessage("Aguardando dados da rodada...", true);
+                    return;
+                }
+                
+                // 1. Buscar as dicas do alvo
+                const targetId = currentRoundUserDoc.targetId;
+                const targetDocRef = doc(db, "artifacts", appId, "users", targetId);
+                const targetDocSnap = await getDoc(targetDocRef);
+                
+                if (!targetDocSnap.exists()) {
+                    throw new Error("Não foi possível encontrar seu amigo secreto.");
+                }
+                
+                const targetData = targetDocSnap.data();
+                
+                // 2. Popular as dicas (com animação de blur)
+                const dicasContainer = document.getElementById('dicas-container');
+                dicasContainer.innerHTML = '';
+                const dicas = targetData.dicas || {};
+                Object.keys(dicas).forEach((key, index) => {
+                    dicasContainer.innerHTML += `
+                        <div class="bg-white p-6 rounded-lg shadow-lg border border-gray-200">
+                            <span class="block text-sm font-bold text-indigo-600 mb-2">Dica #${index + 1}</span>
+                            <p class="dica-blur text-lg text-gray-700" style="animation-delay: ${index * 150}ms" onclick="this.classList.add('dica-revealed')">
+                                ${dicas[key] || "O usuário não preencheu esta dica."}
+                            </p>
+                        </div>
+                    `;
+                });
+                
+                // 3. Popular o dropdown de palpites
+                const guessSelect = document.getElementById('guess-select');
+                guessSelect.innerHTML = '<option value="">Selecione um nome...</option>';
+                classmatesList.forEach(member => {
+                    // Não deixa o usuário palpitar nele mesmo
+                    if (member.uid !== currentUserId) {
+                        guessSelect.innerHTML += `<option value="${member.uid}">${member.nome}</option>`;
+                    }
+                });
+                
+                // 4. Atualiza a UI do jogo (tentativas, etc)
+                setupGamePageUI();
+
+            } catch (error) {
+                console.error("Erro ao configurar página do jogo:", error);
+                showMessage("Erro ao carregar o jogo.", true);
+                showPage('dashboard');
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        /** Atualiza a UI da página do Jogo (baseado no listener) */
+        function setupGamePageUI() {
+            const guessContainer = document.getElementById('guess-container');
+            const feedbackContainer = document.getElementById('feedback-container');
+            const attemptsText = document.getElementById('guess-attempts-text');
+            const guessFormEl = document.getElementById('guess-form');
+            
+            if (!currentRoundUserDoc) return; // Ainda não carregou
+            
+            if (currentRoundUserDoc.feedbackSent) {
+                // Já fez tudo, não devia estar aqui
+                showPage('dashboard');
+                return;
+            }
+            
+            if (currentRoundUserDoc.guessed) {
+                // Acertou, mostra feedback
+                guessContainer.classList.add('hidden');
+                feedbackContainer.classList.remove('hidden');
+                // O nome do amigo é setado no setupFeedbackSection
+            } else {
+                // Ainda adivinhando
+                guessContainer.classList.remove('hidden');
+                feedbackContainer.classList.add('hidden');
+                
+                const attempts = currentRoundUserDoc.guessAttempts;
+                attemptsText.textContent = `Você tem ${attempts} tentativa(s).`;
+                
+                if (attempts <= 0) {
+                    attemptsText.textContent = "Suas tentativas acabaram!";
+                    attemptsText.classList.add('text-red-600');
+                    guessFormEl.querySelector('button').disabled = true;
+                    guessFormEl.querySelector('select').disabled = true;
+                } else {
+                    attemptsText.classList.remove('text-red-600');
+                    guessFormEl.querySelector('button').disabled = false;
+                    guessFormEl.querySelector('select').disabled = false;
+                }
+            }
+        }
+        
+        /** Configura a seção de Feedback (após acertar) */
+        async function setupFeedbackSection(targetId) {
+            try {
+                const amigoNameEl = document.getElementById('amigo-name');
+                const targetUser = classmatesList.find(m => m.uid === targetId);
+                
+                if (targetUser) {
+                    amigoNameEl.textContent = targetUser.nome;
+                } else {
+                    // Fallback se não achar na lista
+                    const targetDocRef = doc(db, "artifacts", appId, "users", targetId);
+                    const targetDocSnap = await getDoc(targetDocRef);
+                    amigoNameEl.textContent = targetDocSnap.exists() ? targetDocSnap.data().nome : "Seu Amigo";
+                }
+                
+                // Limpa o formulário
+                feedbackForm.reset();
+                
+                // Mostra a seção de feedback (setupGamePageUI vai cuidar disso)
+                document.getElementById('guess-container').classList.add('hidden');
+                document.getElementById('feedback-container').classList.remove('hidden');
+                
+            } catch (error) {
+                console.error("Erro ao buscar nome do amigo:", error);
+                amigoNameEl.textContent = "Seu Amigo";
+            }
+        }
+
+        /** Configura a página de Histórico (Estante) */
+        async function setupHistoryPage() {
+            showPage('history');
+            showLoading(true);
+            const historyContainer = document.getElementById('history-container');
+            historyContainer.innerHTML = '<p class="text-gray-500">Carregando seus presentes...</p>';
+            
+            try {
+                const giftsColRef = collection(db, "artifacts", appId, "users", currentUserId, "receivedGifts");
+                const q = query(giftsColRef); // Poderia ordenar por 'round'
+                const querySnapshot = await getDocs(q);
+                
+                if (querySnapshot.empty) {
+                    historyContainer.innerHTML = '<p class="text-gray-500 text-center">Sua estante ainda está vazia. Aguarde a liberação dos presentes!</p>';
+                    return;
+                }
+
+                historyContainer.innerHTML = ''; // Limpa o "carregando"
+                
+                // Agrupa por rodada (se houver muitas)
+                const giftsByRound = {};
+                querySnapshot.forEach(doc => {
+                    const gift = doc.data();
+                    const round = gift.round || 'desconhecida';
+                    if (!giftsByRound[round]) giftsByRound[round] = [];
+                    giftsByRound[round].push({ id: doc.id, ...gift });
+                });
+                
+                // Ordena as rodadas
+                const sortedRounds = Object.keys(giftsByRound).sort((a, b) => b - a);
+                
+                for (const round of sortedRounds) {
+                    const gifts = giftsByRound[round];
+                    
+                    historyContainer.innerHTML += `<h3 class="text-xl font-bold text-gray-800 mt-4">Rodada ${round}</h3>`;
+                    
+                    gifts.forEach(gift => {
+                        const giftCard = document.createElement('div');
+                        giftCard.className = 'bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6';
+                        
+                        const isZueira = gift.presenteTipo === 'zueira';
+                        const emoji = isZueira ? '🤪' : '🎁';
+                        
+                        giftCard.innerHTML = `
+                            <div class="mt-2">
+                                <h4 class="font-bold text-gray-700">Feedback Recebido:</h4>
+                                <p class="text-gray-600 mt-1 italic">"Admiro: ${gift.feedbackAdmiro || '...'}"</p>
+                                ${gift.feedbackSugestao ? `<p class="text-gray-600 mt-1 italic">"Sugestão: ${gift.feedbackSugestao}"</p>` : ''}
+                            </div>
+                            <div class="mt-4 pt-4 border-t">
+                                <h4 class="font-bold text-gray-700">Presente Recebido: ${emoji} Presente ${isZueira ? 'da Zueira' : 'Real'}</h4>
+                                <p class="text-lg font-semibold text-gray-800 mt-1">${gift.presenteNome}</p>
+                                <p class="text-gray-600 mt-1 italic">"Porque: ${gift.presenteJustificativa}"</p>
+                            </div>
+                            <div class="mt-4 pt-4 border-t flex items-center justify-between">
+                                <span class="text-sm text-gray-500">Reaja a esta mensagem:</span>
+                                <div class="flex space-x-2" data-gift-id="${gift.id}">
+                                    ${['❤️', '😂', '💡', '🙏', '👍', '🥰', '🧠', '✨', '💪'].map(emoji => 
+                                        `<button class="reaction-btn text-2xl transition transform hover:scale-125" data-emoji="${emoji}">${emoji}</button>`
+                                    ).join('')}
+                                </div>
+                            </div>
+                        `;
+                        historyContainer.appendChild(giftCard);
+                    });
+                }
+                
+                // Adiciona listeners aos botões de reação
+                historyContainer.querySelectorAll('.reaction-btn').forEach(btn => {
+                    btn.addEventListener('click', handleReaction);
+                });
+
+            } catch (error) {
+                console.error("Erro ao buscar histórico:", error);
+                historyContainer.innerHTML = '<p class="text-red-500">Não foi possível carregar seu histórico.</p>';
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        /** Handle clique de Reação */
+        async function handleReaction(e) {
+            const btn = e.currentTarget;
+            const emoji = btn.dataset.emoji;
+            const giftId = btn.closest('[data-gift-id]').dataset.giftId;
+            
+            // Desabilita botões para evitar clique duplo
+            btn.closest('[data-gift-id]').querySelectorAll('button').forEach(b => b.disabled = true);
+            
+            try {
+                // A chave do map precisa ser tratada (Firestore não aceita emoji como chave direta)
+                // Vamos usar um campo aninhado
+                const giftDocRef = doc(db, "artifacts", appId, "users", currentUserId, "receivedGifts", giftId);
+                
+                // Não é ideal, mas para este caso vamos incrementar
+                // O ideal seria que um usuário só pudesse reagir uma vez
+                // Mas aqui é o *dono* reagindo ao que *recebeu* (para o admin ver?)
+                // A regra pedia "enviar uma reação", o que implica que o *doador* anônimo veria.
+                // Vamos assumir que o *doador* anônimo receberá um "queridinho anônimo"
+                
+                // Esta lógica precisa ser repensada. Se o *receptor* reage, quem vê?
+                // Vamos implementar a badge "Queridinho(a) Anônimo(a)":
+                // Quando o *receptor* reage (este código), atualizamos o *doador*.
+                
+                // 1. Pega o doador (from) do presente
+                const giftDocSnap = await getDoc(giftDocRef);
+                const donorId = giftDocSnap.data().from;
+                
+                // 2. Incrementa uma contagem no *doador*
+                const donorDocRef = doc(db, "artifacts", appId, "users", donorId);
+                await updateDoc(donorDocRef, {
+                    "stats.reactionsReceived": increment(1)
+                });
+                
+                // (Uma cloud function poderia verificar se > 5 e dar a badge)
+                // Por ora, o clique apenas funciona e atualiza o 'backend'
+                
+                showMessage("Reação enviada!", false);
+                btn.classList.add('text-indigo-600', 'scale-125');
+
+            } catch (error) {
+                console.error("Erro ao enviar reação:", error);
+                showMessage("Erro ao enviar reação.", true);
+                btn.closest('[data-gift-id]').querySelectorAll('button').forEach(b => b.disabled = false);
+            }
+        }
+
+        /** Configura a página do Mural de Dicas */
+        async function setupMuralPage() {
+            showPage('mural');
+            // TODO: carregar dicas aprovadas
+        }
+
+        /** Configura a página do Quiz */
+        async function setupQuizPage() {
+            showPage('quiz');
+            // TODO: Carregar perguntas do Firestore
+        }
+        
+        // --- LÓGICA DO ADMINISTRADOR ---
+
+        /** Configura a página de Admin */
+        async function setupAdminPage() {
+            const adminTurmaSelect = document.getElementById('admin-turma-select');
+            adminTurmaSelect.innerHTML = '<option value="">Selecione uma turma...</option>';
+            turmasList.forEach(turma => {
+                adminTurmaSelect.innerHTML += `<option value="${turma}">${turma}</option>`;
+            });
+            
+            // Adiciona listener para trocar de turma
+            adminTurmaSelect.addEventListener('change', handleAdminTurmaChange);
+            
+            // Adiciona listeners aos botões de controle
+            document.getElementById('admin-start-round-btn').addEventListener('click', adminStartRound);
+            document.getElementById('admin-release-gifts-btn').addEventListener('click', adminReleaseGifts);
+            document.getElementById('admin-enable-thanks-btn').addEventListener('click', adminEnableThanksMural);
+            document.getElementById('admin-generate-wordcloud').addEventListener('click', adminGenerateWordCloud);
+        }
+        
+        let unsubAdminTurma = null; // Listener da turma selecionada pelo admin
+        
+        /** Atualiza a UI do Admin quando a turma é trocada */
+        function handleAdminTurmaChange() {
+            const turmaId = document.getElementById('admin-turma-select').value;
+            if (!turmaId) return;
+            
+            // Cancela listener anterior
+            if (unsubAdminTurma) unsubAdminTurma();
+            
+            const adminChecklist = document.getElementById('admin-checklist');
+            adminChecklist.innerHTML = '<p>Carregando dados da turma...</p>';
+            
+            const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+            
+            unsubAdminTurma = onSnapshot(turmaDocRef, async (turmaDocSnap) => {
+                if (!turmaDocSnap.exists()) {
+                    adminChecklist.innerHTML = '<p class="text-red-500">Turma sem dados. Novos usuários precisam se cadastrar.</p>';
+                    return;
+                }
+                
+                const turmaData = turmaDocSnap.data();
+                const members = turmaData.members || [];
+                const roundNum = turmaData.currentRound || 0;
+                const status = turmaData.status || 'waiting';
+
+                adminChecklist.innerHTML = `
+                    <p class="p-2 ${status === 'waiting' ? 'bg-gray-200' : 'bg-green-100'} rounded-lg">
+                        <strong>1. Cadastro de Perfis:</strong> ${members.length} participantes
+                    </p>`;
+                    
+                if (status === 'waiting') {
+                    adminChecklist.innerHTML += `<p class="p-2 bg-gray-200 rounded-lg"><strong>2. Sorteio:</strong> Aguardando início (Rodada ${roundNum + 1})</p>`;
+                    adminChecklist.innerHTML += `<p class="p-2 bg-gray-200 rounded-lg"><strong>3. Feedbacks:</strong> Aguardando sorteio</p>`;
+                    document.getElementById('admin-release-gifts-btn').disabled = true;
+                } else {
+                    // Se o sorteio ocorreu, verifica o progresso dos feedbacks
+                    adminChecklist.innerHTML += `<p class="p-2 bg-green-100 rounded-lg"><strong>2. Sorteio:</strong> Realizado (Rodada ${roundNum})</p>`;
+                    
+                    let feedbacksSent = 0;
+                    // Precisamos checar o doc de *cada* usuário na rodada
+                    for (const member of members) {
+                        const userRoundDocRef = doc(db, "artifacts", appId, "users", member.uid, "rounds", String(roundNum));
+                        const userRoundDocSnap = await getDoc(userRoundDocRef);
+                        if (userRoundDocSnap.exists() && userRoundDocSnap.data().feedbackSent) {
+                            feedbacksSent++;
+                        }
+                    }
+                    
+                    const progress = (feedbacksSent / members.length) * 100;
+                    
+                    adminChecklist.innerHTML += `
+                        <div class="p-2 ${progress === 100 ? 'bg-green-100' : 'bg-yellow-100'} rounded-lg">
+                            <strong>3. Feedbacks Enviados:</strong> ${feedbacksSent} de ${members.length}
+                            <div class="w-full bg-gray-200 rounded-full h-2.5 mt-2">
+                                <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${progress}%"></div>
+                            </div>
+                        </div>`;
+                        
+                    // Habilita botão de liberar presentes se 100%
+                    document.getElementById('admin-release-gifts-btn').disabled = (progress < 100 || status === 'revealed');
+                    
+                    if (status === 'revealed') {
+                        adminChecklist.innerHTML += `<p class="p-2 bg-green-100 rounded-lg"><strong>4. Presentes Liberados:</strong> Sim</p>`;
+                    } else {
+                        adminChecklist.innerHTML += `<p class="p-2 bg-gray-200 rounded-lg"><strong>4. Presentes Liberados:</strong> Não</p>`;
+                    }
+                }
+            });
+            
+            // TODO: Carregar Mural de Dicas Pendentes
+        }
+        
+        /** ADMIN: Inicia uma nova rodada (Sorteio) */
+        async function adminStartRound() {
+            const turmaId = document.getElementById('admin-turma-select').value;
+            if (!turmaId) return showMessage("Selecione uma turma.", true);
+            
+            if (!confirm("Tem certeza que deseja iniciar uma NOVA rodada? O sorteio será realizado.")) {
+                return;
+            }
+            
+            showLoading(true);
+            
+            try {
+                const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+                const turmaDocSnap = await getDoc(turmaDocRef);
+                
+                if (!turmaDocSnap.exists()) throw new Error("Turma não encontrada.");
+                
+                const turmaData = turmaDocSnap.data();
+                const members = turmaData.members || [];
+                const newRoundNum = (turmaData.currentRound || 0) + 1;
+                
+                if (members.length < 2) throw new Error("Precisa de pelo menos 2 participantes.");
+                
+                // Lógica de Sorteio (Derangement) com não-repetição
+                let pairings = {};
+                let isValid = false;
+                let attempts = 0;
+                
+                // Pega os dados dos usuários (para checar 'previousTargets')
+                const usersData = {};
+                for (const member of members) {
+                    const userDocSnap = await getDoc(doc(db, "artifacts", appId, "users", member.uid));
+                    usersData[member.uid] = userDocSnap.data();
+                }
+
+                while (!isValid && attempts < 100) {
+                    pairings = {};
+                    let receivers = [...members]; // Lista de quem pode receber
+                    receivers = receivers.sort(() => Math.random() - 0.5); // Embaralha
+                    
+                    let possible = true;
+                    for (let i = 0; i < members.length; i++) {
+                        const drawerId = members[i].uid;
+                        const targetId = receivers[i].uid;
+                        
+                        const previousTargets = usersData[drawerId]?.previousTargets || [];
+                        
+                        // Regras: Não pode tirar a si mesmo E não pode repetir
+                        if (drawerId === targetId || previousTargets.includes(targetId)) {
+                            possible = false;
+                            break; // Tenta o shuffle de novo
+                        }
+                        pairings[drawerId] = targetId;
+                    }
+                    
+                    isValid = possible;
+                    attempts++;
+                }
+
+                if (!isValid) {
+                    // Não foi possível sortear (pode acontecer se for impossível não repetir)
+                    // TODO: Lógica de fallback (permitir repetição se for a única saída)
+                    throw new Error("Não foi possível realizar o sorteio sem repetir. Tente novamente.");
+                }
+                
+                // Sorteio Válido! Salva os dados
+                
+                // 1. Atualiza o estado da Turma
+                await updateDoc(turmaDocRef, {
+                    currentRound: newRoundNum,
+                    status: 'guessing' // Inicia a fase de adivinhação
+                });
+                
+                // 2. Cria o doc da rodada para cada usuário
+                for (const drawerId of Object.keys(pairings)) {
+                    const targetId = pairings[drawerId];
+                    const userRoundDocRef = doc(db, "artifacts", appId, "users", drawerId, "rounds", String(newRoundNum));
+                    await setDoc(userRoundDocRef, {
+                        targetId: targetId,
+                        guessed: false,
+                        feedbackSent: false,
+                        guessAttempts: 3 // Número de tentativas
+                    });
+                    
+                    // 3. Atualiza 'previousTargets' no perfil do usuário
+                    const userDocRef = doc(db, "artifacts", appId, "users", drawerId);
+                    await updateDoc(userDocRef, {
+                        previousTargets: arrayUnion(targetId)
+                    });
+                }
+                
+                showMessage(`Rodada ${newRoundNum} iniciada para ${turmaId}!`, false);
+                
+            } catch (error) {
+                console.error("Erro ao iniciar rodada:", error);
+                showMessage("Erro ao iniciar rodada: " + error.message, true);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        /** ADMIN: Libera os presentes (muda status) */
+        async function adminReleaseGifts() {
+            const turmaId = document.getElementById('admin-turma-select').value;
+            if (!turmaId) return showMessage("Selecione uma turma.", true);
+            
+            if (!confirm("Tem certeza? Todos os presentes serão revelados aos seus destinatários.")) {
+                return;
+            }
+            
+            showLoading(true);
+            try {
+                const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+                await updateDoc(turmaDocRef, {
+                    status: 'revealed'
+                });
+                showMessage("Presentes liberados!", false);
+            } catch (error) {
+                console.error("Erro ao liberar presentes:", error);
+                showMessage("Erro ao liberar presentes.", true);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        /** ADMIN: Habilita Mural de Agradecimentos */
+        async function adminEnableThanksMural() {
+            const turmaId = document.getElementById('admin-turma-select').value;
+            if (!turmaId) return showMessage("Selecione uma turma.", true);
+            
+            showLoading(true);
+            try {
+                const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+                await updateDoc(turmaDocRef, {
+                    thanksMuralEnabled: true
+                });
+                showMessage("Mural de Agradecimentos habilitado!", false);
+            } catch (error) {
+                console.error("Erro ao habilitar mural:", error);
+                showMessage("Erro ao habilitar mural.", true);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        /** ADMIN: Gera a Nuvem de Palavras */
+        async function adminGenerateWordCloud() {
+            const turmaId = document.getElementById('admin-turma-select').value;
+            if (!turmaId) return showMessage("Selecione uma turma.", true);
+            
+            showLoading(true);
+            
+            try {
+                const turmaDocRef = doc(db, "artifacts", appId, "turmas", turmaId);
+                const turmaDocSnap = await getDoc(turmaDocRef);
+                const members = turmaDocSnap.data().members || [];
+                
+                let allAdmiroText = "";
+                
+                // Coleta todos os feedbacks "Admiro"
+                for (const member of members) {
+                    const giftsColRef = collection(db, "artifacts", appId, "users", member.uid, "receivedGifts");
+                    const giftsQuerySnap = await getDocs(giftsColRef);
+                    giftsQuerySnap.forEach(doc => {
+                        allAdmiroText += " " + (doc.data().feedbackAdmiro || "");
+                    });
+                }
+                
+                // Processa o texto (simplificado)
+                const stopWords = ['e', 'de', 'do', 'da', 'dos', 'das', 'com', 'sem', 'em', 'no', 'na', 'para', 'por', 'a', 'o', 'que', 'é', 'eu', 'você', 'ele', 'ela', 'nós', 'um', 'uma', 'muito', 'como', 'sempre', 'gosto', 'admiro'];
+                const words = allAdmiroText
+                    .toLowerCase()
+                    .replace(/[^\w\s]/g, '') // Remove pontuação
+                    .split(/\s+/) // Divide em palavras
+                    .filter(word => word.length > 2 && !stopWords.includes(word));
+                
+                const wordCounts = {};
+                words.forEach(word => {
+                    wordCounts[word] = (wordCounts[word] || 0) + 1;
+                });
+                
+                const wordList = Object.entries(wordCounts).map(([text, weight]) => [text, weight * 5]); // Multiplica o peso
+                
+                if (wordList.length === 0) {
+                    showMessage("Nenhum feedback positivo para gerar a nuvem ainda.", true);
+                    showLoading(false);
+                    return;
+                }
+                
+                // Gera a nuvem
+                const canvas = document.getElementById('wordcloud-canvas');
+                WordCloud(canvas, { 
+                    list: wordList,
+                    gridSize: 8,
+                    weightFactor: 0.5,
+                    fontFamily: 'Inter, sans-serif',
+                    color: 'random-dark',
+                    backgroundColor: '#f1f5f9', // gray-100
+                    shrinkToFit: true
+                });
+
+                showMessage("Nuvem de palavras gerada!", false);
+
+            } catch (error) {
+                console.error("Erro ao gerar nuvem:", error);
+                showMessage("Erro ao gerar nuvem de palavras.", true);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // --- INICIALIZAÇÃO DA APLICAÇÃO ---
+        
+        // Popula os pickers de avatar/cor
+        populatePickers();
+        
+        // Inicia o Firebase
+        initialize();
+
+    </script>
+</body>
+</html>
