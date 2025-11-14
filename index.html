@@ -989,14 +989,16 @@
                 const userDocRef = doc(db, "artifacts", appId, "users", user.uid);
                 await setDoc(userDocRef, profileData);
                 
-                // Adiciona o usuário à lista de membros da turma (para o admin e sorteio)
-                const turmaDocRef = doc(db, "artifacts", appId, "turmas", profileData.turma);
-                await setDoc(turmaDocRef, { 
-                    members: arrayUnion({
-                        uid: user.uid,
-                        nome: profileData.nome
-                    }) 
-                }, { merge: true });
+                // Adiciona o usuário à lista de membros da turma (APENAS SE NÃO FOR ADMIN)
+                if (!profileData.isAdmin) {
+                    const turmaDocRef = doc(db, "artifacts", appId, "turmas", profileData.turma);
+                    await setDoc(turmaDocRef, { 
+                        members: arrayUnion({
+                            uid: user.uid,
+                            nome: profileData.nome
+                        }) 
+                    }, { merge: true });
+                }
 
                 // Recarrega o perfil local e vai para o dashboard
                 await fetchUserProfile(user.uid);
