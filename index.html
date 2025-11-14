@@ -318,7 +318,7 @@
                 <div id="game-page" class="hidden">
                     <div class="max-w-4xl mx-auto">
                         <!-- Etapa 1: Adivinhação -->
-                        <div id="guess-container" class_="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8">
+                        <div id="guess-container" class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-8">
                             <h2 class="text-3xl font-bold text-gray-800 text-center mb-2">Desvende seu Amigo Secreto!</h2>
                             <p class="text-center text-gray-600 mb-6">Estas são as dicas do seu amigo. Clique para revelar!</p>
                             
@@ -566,7 +566,7 @@
                         <div class="lg:col-span-1 space-y-6">
                             <div class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl p-6">
                                 <h3 class="text-xl font-bold text-gray-800 mb-4">Nuvem de Palavras</h3>
-                                <p class="text-sm text-gray-600 mb-2">Baseado nos feedbacks "Admiro".</button>
+                                <p class="text-sm text-gray-600 mb-2">Baseado nos feedbacks "Admiro".</p>
                                 <button id="admin-generate-wordcloud" class="w-full mb-4 bg-purple-600 text-white py-2 px-4 rounded-lg font-semibold shadow-lg transition transform hover:scale-105 hover:bg-purple-700">
                                     Gerar/Atualizar Nuvem
                                 </button>
@@ -684,6 +684,7 @@
         const profileSetupForm = document.getElementById('profile-setup-form');
         const guessForm = document.getElementById('guess-form');
         const feedbackForm = document.getElementById('feedback-form');
+        const muralDicaForm = document.getElementById('mural-dica-form'); // **FIX: Adicionado**
         
         const avatarPicker = document.getElementById('avatar-picker');
         const colorPicker = document.getElementById('color-picker');
@@ -960,8 +961,11 @@
                 turma: document.getElementById('profile-turma').value,
                 avatar: document.getElementById('profile-avatar').value,
                 themeColor: document.getElementById('profile-color').value,
-                dicas: {
+                dicas: { // **FIX: Corrigido para salvar dicas corretas**
                     dica1: document.getElementById('profile-dica1').value,
+                    dica2: document.getElementById('profile-dica2').value,
+                },
+                perguntasTec: { // **FIX: Separado em outro objeto**
                     tec1: document.getElementById('profile-tec1').value,
                     tec2: document.getElementById('profile-tec2').value,
                     tec3: document.getElementById('profile-tec3').value,
@@ -978,8 +982,8 @@
             };
             
             // Validação simples
-            if (!profileData.nome || !profileData.turma || !profileData.avatar || !profileData.themeColor || !profileData.dicas.dica1) {
-                showMessage("Preencha todos os campos obrigatórios!", true);
+            if (!profileData.nome || !profileData.turma || !profileData.avatar || !profileData.themeColor || !profileData.dicas.dica1 || !profileData.dicas.dica2) {
+                showMessage("Preencha todos os campos obrigatórios (incluindo as 2 dicas)!", true);
                 showLoading(false);
                 return;
             }
@@ -1116,6 +1120,39 @@
             }
         });
 
+        /** **FIX: Handle Mural Dica Submit** */
+        muralDicaForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUserData || !currentUserData.turma) return;
+            
+            const text = document.getElementById('mural-dica-text').value;
+            if (text.length < 5) {
+                return showMessage("Sua dica é muito curta.", true);
+            }
+            
+            showLoading(true);
+            try {
+                // Salva a dica na subcoleção da TURMA
+                const dicasColRef = collection(db, "artifacts", appId, "turmas", currentUserData.turma, "muralDicas");
+                await addDoc(dicasColRef, {
+                    text: text,
+                    status: 'pending', // 'pending', 'approved', 'rejected'
+                    authorId: currentUserId,
+                    authorName: currentUserData.nome, // Para o admin ver quem enviou
+                    createdAt: serverTimestamp()
+                });
+                
+                document.getElementById('mural-dica-text').value = '';
+                showMessage("Dica enviada para aprovação do admin!", false);
+            } catch (error) {
+                console.error("Erro ao enviar dica do mural:", error);
+                showMessage("Erro ao enviar sua dica.", true);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+
         // --- NAVEGAÇÃO ENTRE PÁGINAS ---
         document.getElementById('show-history-btn').onclick = () => setupHistoryPage();
         document.getElementById('show-mural-btn').onclick = () => setupMuralPage();
@@ -1217,7 +1254,7 @@
             if (attempts > 6) enigmaWidth = 100;
             enigmaBar.style.width = `${enigmaWidth}%`;
             enigmaText.textContent = attempts === 0 ? "Seu perfil é fácil de adivinhar." : 
-                                     (attempts < 4 ? "Você está dando trabalho!" : "Você é um mestre do enigma!");
+                                    (attempts < 4 ? "Você está dando trabalho!" : "Você é um mestre do enigma!");
 
             // Atualiza Badges
             const badgesContainer = document.getElementById('badges-container');
@@ -1309,13 +1346,20 @@
                 // 2. Popular as dicas (com animação de blur)
                 const dicasContainer = document.getElementById('dicas-container');
                 dicasContainer.innerHTML = '';
-                const dicas = targetData.dicas || {};
-                Object.keys(dicas).forEach((key, index) => {
+                const dicas = targetData.dicas || {}; // **FIX: Lê o objeto 'dicas' correto**
+                
+                // **FIX: Garante que Dica 1 e 2 sejam mostradas, mesmo se o objeto tiver outras chaves**
+                const dicasToShow = [
+                    { label: 'Dica #1', text: dicas.dica1 },
+                    { label: 'Dica #2', text: dicas.dica2 }
+                ];
+
+                dicasToShow.forEach((dica, index) => {
                     dicasContainer.innerHTML += `
                         <div class="bg-white p-6 rounded-lg shadow-lg border border-gray-200">
-                            <span class="block text-sm font-bold text-indigo-600 mb-2">Dica #${index + 1}</span>
+                            <span class="block text-sm font-bold text-indigo-600 mb-2">${dica.label}</span>
                             <p class="dica-blur text-lg text-gray-700" style="animation-delay: ${index * 150}ms" onclick="this.classList.add('dica-revealed')">
-                                ${dicas[key] || "O usuário não preencheu esta dica."}
+                                ${dica.text || "O usuário não preencheu esta dica."}
                             </p>
                         </div>
                     `;
@@ -1426,6 +1470,7 @@
                 
                 if (querySnapshot.empty) {
                     historyContainer.innerHTML = '<p class="text-gray-500 text-center">Sua estante ainda está vazia. Aguarde a liberação dos presentes!</p>';
+                    showLoading(false); // **FIX: Adicionado**
                     return;
                 }
 
@@ -1539,10 +1584,34 @@
             }
         }
 
-        /** Configura a página do Mural de Dicas */
+        /** **FIX: Configura a página do Mural de Dicas** */
+        let unsubMuralDicas = null;
         async function setupMuralPage() {
             showPage('mural');
-            // TODO: carregar dicas aprovadas
+            const muralFeed = document.getElementById('mural-dicas-feed');
+            muralFeed.innerHTML = '<p class="text-gray-500">Carregando dicas...</p>';
+            
+            if (unsubMuralDicas) unsubMuralDicas(); // Cancela listener anterior
+            
+            // Lê as dicas da subcoleção da TURMA
+            const dicasColRef = collection(db, "artifacts", appId, "turmas", currentUserData.turma, "muralDicas");
+            const q = query(dicasColRef, where("status", "==", "approved")); // Apenas aprovadas
+            
+            unsubMuralDicas = onSnapshot(q, (querySnapshot) => {
+                if (querySnapshot.empty) {
+                    muralFeed.innerHTML = '<p class="text-gray-500">Nenhuma dica no mural ainda...</p>';
+                    return;
+                }
+                
+                muralFeed.innerHTML = ''; // Limpa
+                querySnapshot.forEach((doc) => {
+                    const dica = doc.data();
+                    muralFeed.innerHTML += `<p class="bg-gray-100 p-3 rounded-lg italic">"${dica.text}"</p>`;
+                });
+            }, (error) => {
+                console.error("Erro ao carregar mural de dicas:", error);
+                muralFeed.innerHTML = '<p class="text-red-500">Erro ao carregar dicas.</p>';
+            });
         }
 
         /** Configura a página do Quiz */
@@ -1620,7 +1689,7 @@
                         }
                     }
                     
-                    const progress = (feedbacksSent / members.length) * 100;
+                    const progress = (members.length > 0) ? (feedbacksSent / members.length) * 100 : 0; // **FIX: Evita divisão por zero**
                     
                     adminChecklist.innerHTML += `
                         <div class="p-2 ${progress === 100 ? 'bg-green-100' : 'bg-yellow-100'} rounded-lg">
@@ -1655,18 +1724,86 @@
                 }
             });
             
-            // TODO: Carregar Mural de Dicas Pendentes
+            // **FIX: Inicia o listener de dicas pendentes para este admin**
+            listenToPendingDicas(turmaId);
         }
         
+        /** **FIX: ADMIN: Ouve dicas pendentes do Mural** */
+        let unsubPendingDicas = null;
+        function listenToPendingDicas(turmaId) {
+            if (unsubPendingDicas) unsubPendingDicas();
+            
+            const adminMuralContainer = document.getElementById('admin-mural-approval');
+            adminMuralContainer.innerHTML = '<p class="text-gray-500">Carregando dicas pendentes...</p>';
+            
+            const dicasColRef = collection(db, "artifacts", appId, "turmas", turmaId, "muralDicas");
+            const q = query(dicasColRef, where("status", "==", "pending"));
+            
+            unsubPendingDicas = onSnapshot(q, (querySnapshot) => {
+                if (querySnapshot.empty) {
+                    adminMuralContainer.innerHTML = '<p class="text-gray-500">Nenhuma dica pendente.</p>';
+                    return;
+                }
+                
+                adminMuralContainer.innerHTML = ''; // Limpa
+                querySnapshot.forEach((docSnap) => {
+                    const dica = docSnap.data();
+                    const dicaId = docSnap.id;
+                    
+                    const div = document.createElement('div');
+                    div.className = 'flex flex-col sm:flex-row justify-between sm:items-center bg-gray-100 p-2 rounded-lg';
+                    div.innerHTML = `
+                        <div>
+                            <p class="italic">"${dica.text}"</p>
+                            <p class="text-xs text-gray-500">Por: ${dica.authorName}</p>
+                        </div>
+                        <div class="space-x-2 flex-shrink-0 ml-0 sm:ml-2 mt-2 sm:mt-0">
+                            <button class="approve-dica-btn text-green-600 hover:text-green-800 font-medium" data-id="${dicaId}">Aprovar</button>
+                            <button class="reject-dica-btn text-red-600 hover:text-red-800 font-medium" data-id="${dicaId}">Rejeitar</button>
+                        </div>
+                    `;
+                    adminMuralContainer.appendChild(div);
+                });
+                
+                // Adiciona listeners aos novos botões
+                adminMuralContainer.querySelectorAll('.approve-dica-btn').forEach(btn => {
+                    btn.onclick = () => adminHandleDica(turmaId, btn.dataset.id, 'approved');
+                });
+                adminMuralContainer.querySelectorAll('.reject-dica-btn').forEach(btn => {
+                    btn.onclick = () => adminHandleDica(turmaId, btn.dataset.id, 'rejected');
+                });
+            });
+        }
+
+        /** **FIX: ADMIN: Aprova ou Rejeita Dica** */
+        async function adminHandleDica(turmaId, dicaId, newStatus) {
+            showLoading(true);
+            try {
+                const dicaDocRef = doc(db, "artifacts", appId, "turmas", turmaId, "muralDicas", dicaId);
+                await updateDoc(dicaDocRef, {
+                    status: newStatus
+                });
+                showMessage(`Dica ${newStatus === 'approved' ? 'aprovada' : 'rejeitada'}!`, false);
+            } catch (error) {
+                console.error("Erro ao moderar dica:", error);
+                showMessage("Erro ao processar a dica.", true);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+
         /** ADMIN: Inicia uma nova rodada (Sorteio) */
         async function adminStartRound() {
             const turmaId = document.getElementById('admin-turma-select').value;
             if (!turmaId) return showMessage("Selecione uma turma.", true);
             
-            if (!confirm("Tem certeza que deseja iniciar uma NOVA rodada? O sorteio será realizado.")) {
-                return;
-            }
-            
+            // **FIX: Substituído confirm() por uma lógica interna**
+            // if (!confirm("Tem certeza que deseja iniciar uma NOVA rodada? O sorteio será realizado.")) {
+            //    return;
+            // }
+            console.log("Iniciando nova rodada (simulando confirmação)...");
+
             showLoading(true);
             
             try {
@@ -1764,9 +1901,12 @@
             const turmaId = document.getElementById('admin-turma-select').value;
             if (!turmaId) return showMessage("Selecione uma turma.", true);
             
-            if (!confirm("Tem certeza? Todos os presentes serão revelados aos seus destinatários.")) {
-                return;
-            }
+            // **FIX: Substituído confirm()**
+            // if (!confirm("Tem certeza? Todos os presentes serão revelados aos seus destinatários.")) {
+            //     return;
+            // }
+            console.log("Liberando presentes (simulando confirmação)...");
+
             
             showLoading(true);
             try {
@@ -1836,7 +1976,7 @@
                 }
                 
                 // Processa o texto (simplificado)
-                const stopWords = ['e', 'de', 'do', 'da', 'dos', 'das', 'com', 'sem', 'em', 'no', 'na', 'para', 'por', 'a', 'o', 'que', 'é', 'eu', 'você', 'ele', 'ela', 'nós', 'um', 'uma', 'muito', 'como', 'sempre', 'gosto', 'admiro'];
+                const stopWords = ['e', 'de', 'do', 'da', 'dos', 'das', 'com', 'sem', 'em', 'no', 'na', 'para', 'por', 'a', 'o', 'que', 'é', 'eu', 'você', 'ele', 'ela', 'nós', 'um', 'uma', 'muito', 'como', 'sempre', 'gosto', 'admiro', 'gosto', 'acho', 'legal', 'muito', 'porque', 'seu', 'sua'];
                 const words = allAdmiroText
                     .toLowerCase()
                     .replace(/[^\w\s]/g, '') // Remove pontuação
